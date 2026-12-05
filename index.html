@@ -55,6 +55,37 @@
   #status { text-align:center; font-size:2.2vmin; color:#c5d0d8; }
   #status.err { color:#ffb27a; }
   #dim { position:fixed; top:0; left:0; right:0; bottom:0; background:#000; opacity:0; pointer-events:none; }
+
+  /* ---- Estrellas ---- */
+  #stars { opacity:0; pointer-events:none; -webkit-transition:opacity 2.5s; transition:opacity 2.5s; }
+  .star { position:absolute; background:#fff; border-radius:50%; }
+  .tw { -webkit-animation:tw 3s ease-in-out infinite; animation:tw 3s ease-in-out infinite; }
+  @-webkit-keyframes tw { 0%,100% { opacity:0.25; } 50% { opacity:1; } }
+  @keyframes tw { 0%,100% { opacity:0.25; } 50% { opacity:1; } }
+
+  /* ---- Sol / Luna (esquina superior derecha) ---- */
+  #sky { position:fixed; top:3.5%; right:4%; width:19vmin; text-align:center; opacity:0; pointer-events:none;
+    -webkit-transition:opacity 2s; transition:opacity 2s; text-shadow:0 2px 8px rgba(0,0,0,0.7); }
+  #sky .body { width:15vmin; height:15vmin; margin:0 auto; position:relative; }
+  #sky .moon { -webkit-filter:drop-shadow(0 0 1.6vmin rgba(255,248,215,0.55)); filter:drop-shadow(0 0 1.6vmin rgba(255,248,215,0.55)); }
+  #sky .lbl { font-size:2.5vmin; margin-top:1vmin; color:#f2efe0; line-height:1.25; }
+  .sunwrap { position:absolute; top:-4vmin; left:-4vmin; width:23vmin; height:23vmin; }
+  .rays { position:absolute; top:0; left:0; width:100%; height:100%;
+    -webkit-animation:spin 80s linear infinite; animation:spin 80s linear infinite; }
+  @-webkit-keyframes spin { to { -webkit-transform:rotate(360deg); transform:rotate(360deg); } }
+  @keyframes spin { to { -webkit-transform:rotate(360deg); transform:rotate(360deg); } }
+  .disc { position:absolute; top:50%; left:50%; width:13vmin; height:13vmin; margin:-6.5vmin 0 0 -6.5vmin; border-radius:50%;
+    background:-webkit-radial-gradient(35% 35%, #fffbe0, #ffd54a 60%, #ffb300);
+    background:radial-gradient(circle at 35% 35%, #fffbe0, #ffd54a 60%, #ffb300);
+    box-shadow:0 0 4vmin 1.5vmin rgba(255,200,60,0.65), 0 0 12vmin 4vmin rgba(255,170,40,0.35); }
+
+  /* ---- Amanecer / anochecer (esquina superior izquierda) ---- */
+  #sol { position:fixed; top:3.5%; left:4%; font-size:2.9vmin; line-height:1.45; color:#fff;
+    text-shadow:0 2px 8px rgba(0,0,0,0.7); pointer-events:none; }
+  #sol .big { font-size:3.4vmin; }
+  #sol .big b { font-weight:600; }
+  #sol .sub { font-size:2.4vmin; color:#d5e2ea; margin-top:0.8vmin; }
+  #sol .next { font-size:2.5vmin; color:#9fdcff; margin-top:0.8vmin; }
 </style>
 </head>
 <body>
@@ -63,6 +94,7 @@
 <div class="layer photo" id="photoB"></div>
 <div class="layer" id="scrim"></div>
 <div class="layer" id="fx"></div>
+<div class="layer" id="stars"></div>
 
 <div id="wrap">
   <div id="top">
@@ -81,6 +113,8 @@
   <div id="days"></div>
   <div id="status"></div>
 </div>
+<div id="sol"></div>
+<div id="sky"></div>
 <div id="dim"></div>
 
 <script>
@@ -91,7 +125,7 @@
   var FOTOS = "fondos/";          // carpeta de fotos dentro del repositorio
   var URL = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day" +
-    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
     "&timezone=Europe%2FMadrid&forecast_days=5&wind_speed_unit=kmh";
 
   var DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
@@ -189,9 +223,109 @@
     img.src = FOTOS + nombre + ".jpg";
   }
 
+  // ---------- Estrellas ----------
+  function crearEstrellas() {
+    var html = "", i, x, y, s, tw;
+    for (i = 0; i < 55; i++) {
+      x = (Math.random() * 100).toFixed(1);
+      y = (Math.random() * 75).toFixed(1);
+      s = Math.random() < 0.15 ? 3 : (Math.random() < 0.5 ? 2 : 1);
+      tw = i % 3 === 0 ? ' tw" style="-webkit-animation-delay:-' + (Math.random() * 3).toFixed(1) + 's;animation-delay:-' + (Math.random() * 3).toFixed(1) + 's;' : '" style="';
+      html += '<div class="star' + tw + 'left:' + x + '%;top:' + y + '%;width:' + s + 'px;height:' + s + 'px;opacity:' + (0.5 + Math.random() * 0.5).toFixed(2) + '"></div>';
+    }
+    $("stars").innerHTML = html;
+  }
+
+  // ---------- Fase lunar (calculada, no necesita internet) ----------
+  var SINODICO = 29.530588853;
+  function faseLuna(d) {
+    var dias = (d.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000;
+    var p = (dias / SINODICO) % 1;
+    return p < 0 ? p + 1 : p;
+  }
+  function nombreFase(p) {
+    if (p < 0.03 || p >= 0.97) return "Luna nueva";
+    if (p < 0.22) return "Luna creciente";
+    if (p < 0.28) return "Cuarto creciente";
+    if (p < 0.47) return "Gibosa creciente";
+    if (p < 0.53) return "Luna llena";
+    if (p < 0.72) return "Gibosa menguante";
+    if (p < 0.78) return "Cuarto menguante";
+    return "Luna menguante";
+  }
+  function lunaSVG(p) {
+    var r = 50, cx = 60, cy = 60, rx = Math.abs(Math.cos(2 * Math.PI * p)) * r;
+    var waxing = p < 0.5, crescent = (p < 0.25 || p > 0.75);
+    var limb = waxing ? 1 : 0;
+    var term = waxing ? (crescent ? 0 : 1) : (crescent ? 1 : 0);
+    var d = "M" + cx + "," + (cy - r) + " A" + r + "," + r + " 0 0 " + limb + " " + cx + "," + (cy + r) +
+            " A" + rx.toFixed(2) + "," + r + " 0 0 " + term + " " + cx + "," + (cy - r) + " Z";
+    return '<svg width="100%" height="100%" viewBox="0 0 120 120">' +
+      '<defs><clipPath id="lc"><path d="' + d + '"/></clipPath>' +
+      '<radialGradient id="mg" cx="40%" cy="38%" r="75%"><stop offset="0" stop-color="#fffdf0"/><stop offset="1" stop-color="#d8d2b4"/></radialGradient></defs>' +
+      '<circle cx="60" cy="60" r="50" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>' +
+      '<path d="' + d + '" fill="url(#mg)"/>' +
+      '<g clip-path="url(#lc)" fill="rgba(150,140,110,0.38)">' +
+      '<circle cx="45" cy="40" r="9"/><circle cx="72" cy="55" r="12"/><circle cx="52" cy="76" r="7"/>' +
+      '<circle cx="80" cy="82" r="5"/><circle cx="36" cy="62" r="4"/><circle cx="66" cy="30" r="5"/></g></svg>';
+  }
+  function solSVG() {
+    var i, l = "";
+    for (i = 0; i < 12; i++) {
+      l += '<line x1="60" y1="4" x2="60" y2="' + (i % 2 ? 16 : 24) + '" stroke="rgba(255,213,74,0.75)" stroke-width="3" stroke-linecap="round" transform="rotate(' + (i * 30) + ' 60 60)"/>';
+    }
+    return '<div class="sunwrap"><div class="rays"><svg width="100%" height="100%" viewBox="0 0 120 120">' + l + '</svg></div><div class="disc"></div></div>';
+  }
+
+  // ---------- Cielo: sol de dia, luna y estrellas de noche ----------
+  function cielo(code, isDay) {
+    var sky = $("sky"), st = $("stars");
+    if (isDay) {
+      st.style.opacity = 0;
+      if (code <= 2) {
+        sky.innerHTML = '<div class="body">' + solSVG() + '</div>';
+        sky.style.opacity = 1;
+      } else {
+        sky.style.opacity = 0;
+      }
+    } else {
+      var p = faseLuna(new Date());
+      var ilum = Math.round((1 - Math.cos(2 * Math.PI * p)) / 2 * 100);
+      st.style.opacity = code <= 1 ? 1 : (code === 2 ? 0.45 : 0);
+      sky.innerHTML = '<div class="body moon">' + lunaSVG(p) + '</div><div class="lbl">' + nombreFase(p) + '<br>' + ilum + '% iluminada</div>';
+      sky.style.opacity = code <= 1 ? 1 : (code <= 3 ? 0.6 : 0.3);
+    }
+  }
+
+  // ---------- Amanecer / anochecer ----------
+  var ultimoDaily = null;
+  function hhmm(s) { return s.substring(11, 16); }
+  function aFecha(s) {
+    return new Date(parseInt(s.substr(0, 4), 10), parseInt(s.substr(5, 2), 10) - 1, parseInt(s.substr(8, 2), 10),
+                    parseInt(s.substr(11, 2), 10), parseInt(s.substr(14, 2), 10));
+  }
+  function dur(ms) {
+    var m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60);
+    return h > 0 ? h + " h " + pad(m % 60) + " min" : m + " min";
+  }
+  function infoSol(dl) {
+    ultimoDaily = dl;
+    if (!dl || !dl.sunrise || !dl.sunset) { $("sol").innerHTML = ""; return; }
+    var now = new Date(), sr = aFecha(dl.sunrise[0]), ss = aFecha(dl.sunset[0]), next = "";
+    if (now < sr) { next = "Amanece en " + dur(sr - now); }
+    else if (now < ss) { next = "Anochece en " + dur(ss - now); }
+    else if (dl.sunrise[1]) { next = "Amanece en " + dur(aFecha(dl.sunrise[1]) - now); }
+    $("sol").innerHTML =
+      '<div class="big">🌅 Amanece <b>' + hhmm(dl.sunrise[0]) + '</b></div>' +
+      '<div class="big">🌇 Anochece <b>' + hhmm(dl.sunset[0]) + '</b></div>' +
+      '<div class="sub">Día de ' + dur(ss - sr) + '</div>' +
+      '<div class="next">' + next + '</div>';
+  }
+
   // ---------- Reloj ----------
   function tick() {
     var d = new Date();
+    if (d.getSeconds() === 0 && ultimoDaily) { infoSol(ultimoDaily); }
     $("clock").innerHTML = pad(d.getHours()) + ":" + pad(d.getMinutes());
     $("date").innerHTML = DIAS_L[d.getDay()] + ", " + d.getDate() + " de " + MESES[d.getMonth()];
     var h = d.getHours();
@@ -210,6 +344,8 @@
     $("hum").innerHTML = "Humedad " + Math.round(c.relative_humidity_2m) + "%";
     $("wind").innerHTML = "Viento " + Math.round(c.wind_speed_10m) + " km/h";
     ponerFondo(escena(c.weather_code, isDay));
+    cielo(c.weather_code, isDay);
+    infoSol(dl);
 
     for (i = 0; i < dl.time.length; i++) {
       var p = dl.time[i].split("-");
@@ -272,6 +408,7 @@
   }
 
   // ---------- Inicio ----------
+  crearEstrellas();
   ponerFondo("despejado-noche");
   tick();
   setInterval(tick, 1000);
