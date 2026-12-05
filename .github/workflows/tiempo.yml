@@ -16,7 +16,7 @@ jobs:
 
       - name: Descargar datos de Open-Meteo
         run: |
-          curl -fsS --retry 3 "https://api.open-meteo.com/v1/forecast?latitude=41.3874&longitude=2.1686&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FMadrid&forecast_days=5&wind_speed_unit=kmh" -o datos.tmp
+          curl -fsS --retry 3 "https://api.open-meteo.com/v1/forecast?latitude=41.3874&longitude=2.1686&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FMadrid&forecast_days=7&wind_speed_unit=kmh" -o datos.tmp
           python3 -c "import json; d=json.load(open('datos.tmp')); assert 'current' in d and 'daily' in d"
           mv datos.tmp datos.json
 
