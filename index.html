@@ -47,7 +47,7 @@
     margin-top:2vmin; font-size:3.2vmin; color:#e8eef2; }
   #details span { margin:0 2.5vmin; }
   #days { display:-webkit-flex; display:flex; -webkit-justify-content:space-between; justify-content:space-between; }
-  .day { -webkit-flex:1; flex:1; margin:0 0.8%; padding:1.6vmin 0; text-align:center;
+  .day { -webkit-flex:1; flex:1; margin:0 0.5%; padding:1.6vmin 0; text-align:center;
     background:rgba(0,0,0,0.38); border:1px solid rgba(255,255,255,0.12); border-radius:14px; }
   .day .n { font-size:3vmin; color:#cfdae2; text-transform:uppercase; }
   .day .i { width:9vmin; height:9vmin; margin:0.6vmin auto; }
@@ -63,6 +63,11 @@
     #clock { font-size:12vmin; }
     #sol .hora { font-size:4.4vmin; }
     #sol .ico { width:7.5vmin; height:7.5vmin; }
+    .day { margin:0 0.5%; }
+    .day .n { font-size:2.6vmin; }
+    .day .t { font-size:2.8vmin; }
+    .day .p { font-size:2.4vmin; }
+    .day .i { width:8vmin; height:8vmin; }
   }
 
   /* ---- Capa oscura de noche: oscurece cualquier foto o degradado ---- */
@@ -136,7 +141,7 @@
   var URL = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
-    "&timezone=Europe%2FMadrid&forecast_days=5&wind_speed_unit=kmh";
+    "&timezone=Europe%2FMadrid&forecast_days=7&wind_speed_unit=kmh";
 
   var DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
   var DIAS_L = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -433,7 +438,7 @@
   }
 
   function setStatus(msg, isErr) {
-    $("status").innerHTML = msg + " · v9";
+    $("status").innerHTML = msg + " · v10";
     $("status").className = isErr ? "err" : "";
   }
 
