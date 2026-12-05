@@ -371,7 +371,7 @@
   }
 
   function setStatus(msg, isErr) {
-    $("status").innerHTML = msg;
+    $("status").innerHTML = msg + " · v4";
     $("status").className = isErr ? "err" : "";
   }
 
@@ -413,6 +413,8 @@
       setStatus("Sin conexión con la API. Mostrando datos de " + pad(n.getHours()) + ":" + pad(n.getMinutes()), true);
     } else {
       $("desc").innerHTML = "No se pudo conectar";
+      var hf = new Date().getHours();
+      cielo(0, hf >= 8 && hf < 18);   // sol o luna segun la hora, aunque no haya datos
       setStatus("Error de conexión o de certificado HTTPS. Reintentando en unos minutos.", true);
     }
   }
@@ -422,6 +424,9 @@
   ponerFondo("despejado-noche");
   tick();
   setInterval(tick, 1000);
+  var c0 = load(), h0 = new Date().getHours();
+  if (c0) { render(c0.d); } else { cielo(0, h0 >= 8 && h0 < 18); }
+  setStatus("Cargando", false);
   fetchWeather();
   setInterval(fetchWeather, REFRESH_MIN * 60 * 1000);
 })();
