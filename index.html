@@ -433,7 +433,7 @@
   }
 
   function setStatus(msg, isErr) {
-    $("status").innerHTML = msg + " · v6";
+    $("status").innerHTML = msg + " · v7";
     $("status").className = isErr ? "err" : "";
   }
 
@@ -454,30 +454,38 @@
         try {
           var data = JSON.parse(xhr.responseText);
           render(data);
+          fallos = 0;
           save(data);
           var n = new Date();
           setStatus("Actualizado " + pad(n.getHours()) + ":" + pad(n.getMinutes()) + " · Open-Meteo", false);
           return;
-        } catch (e) {}
+        } catch (e) { fail("datos no válidos"); return; }
       }
-      fail();
+      fail("HTTP " + xhr.status);
     };
-    xhr.onerror = fail;
-    xhr.ontimeout = fail;
+    xhr.onerror = function () { fail("error de red/certificado"); };
+    xhr.ontimeout = function () { fail("tiempo agotado"); };
     xhr.send();
   }
 
-  function fail() {
-    var c = load();
+  var fallos = 0, temporizador = null;
+
+  // Al fallar, reintenta pronto (10 s, 20 s, 40 s... hasta 5 min), no a los 15 minutos.
+  function fail(motivo) {
+    var c = load(), seg = Math.min(10 * Math.pow(2, fallos), 300);
+    fallos++;
+    if (temporizador) { clearTimeout(temporizador); }
+    temporizador = setTimeout(fetchWeather, seg * 1000);
+    var reint = "Reintento en " + seg + " s";
     if (c) {
       render(c.d);
       var n = new Date(c.t);
-      setStatus("Sin conexión con la API. Mostrando datos de " + pad(n.getHours()) + ":" + pad(n.getMinutes()), true);
+      setStatus("Sin conexión (" + motivo + "). Datos de " + pad(n.getHours()) + ":" + pad(n.getMinutes()) + ". " + reint, true);
     } else {
-      $("desc").innerHTML = "No se pudo conectar";
+      $("desc").innerHTML = "Conectando...";
       var hf = new Date().getHours();
       cielo(0, hf >= 8 && hf < 18);   // sol o luna segun la hora, aunque no haya datos
-      setStatus("Error de conexión o de certificado HTTPS. Reintentando en unos minutos.", true);
+      setStatus("Error: " + motivo + ". " + reint, true);
     }
   }
 
