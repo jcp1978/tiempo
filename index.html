@@ -5,39 +5,65 @@
 <title>Tiempo Barcelona</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-  html, body { margin:0; padding:0; height:100%; background:#000; color:#f2f2f2;
+  html, body { margin:0; padding:0; height:100%; background:#000; color:#fff;
     font-family:-apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; overflow:hidden; }
-  #wrap { height:100%; padding:3% 4%; -webkit-box-sizing:border-box; box-sizing:border-box;
+
+  /* ---- Fondo: degradado (siempre) + foto (si existe) ---- */
+  .layer { position:fixed; top:0; left:0; right:0; bottom:0; }
+  #grad { background:#1b2a3a; -webkit-transition:background 2s; transition:background 2s; }
+  .photo { background-size:cover; background-position:center center; background-repeat:no-repeat;
+    opacity:0; -webkit-transition:opacity 2.5s; transition:opacity 2.5s; }
+  .photo.on { opacity:1; }
+  #scrim { background:-webkit-linear-gradient(top, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.15) 40%, rgba(0,0,0,0.55) 100%);
+    background:linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.15) 40%, rgba(0,0,0,0.55) 100%); }
+
+  /* ---- Lluvia / nieve animadas (solo CSS) ---- */
+  #fx { overflow:hidden; pointer-events:none; }
+  .drop { position:absolute; top:-12vmin; width:2px; height:6vmin; background:rgba(200,225,255,0.55);
+    -webkit-animation:fall linear infinite; animation:fall linear infinite; }
+  .flake { position:absolute; top:-4vmin; width:1.1vmin; height:1.1vmin; border-radius:50%; background:rgba(255,255,255,0.85);
+    -webkit-animation:fall linear infinite; animation:fall linear infinite; }
+  @-webkit-keyframes fall { to { -webkit-transform:translateY(120vh); transform:translateY(120vh); } }
+  @keyframes fall { to { -webkit-transform:translateY(120vh); transform:translateY(120vh); } }
+
+  #wrap { position:fixed; top:0; left:0; right:0; bottom:0; padding:3% 4%; -webkit-box-sizing:border-box; box-sizing:border-box;
     display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
-    -webkit-justify-content:space-between; justify-content:space-between; }
+    -webkit-justify-content:space-between; justify-content:space-between;
+    text-shadow:0 2px 8px rgba(0,0,0,0.6); }
   #top { text-align:center; }
   #clock { font-size:16vmin; font-weight:200; letter-spacing:0.02em; line-height:1; }
-  #date { font-size:3.6vmin; color:#9aa; margin-top:1vmin; text-transform:capitalize; }
-  #city { font-size:3vmin; color:#6cf; margin-top:1vmin; letter-spacing:0.2em; text-transform:uppercase; }
+  #date { font-size:3.6vmin; color:#e8eef2; margin-top:1vmin; text-transform:capitalize; }
+  #city { font-size:3vmin; color:#9fdcff; margin-top:1vmin; letter-spacing:0.2em; text-transform:uppercase; }
   #now { text-align:center; }
-  #icon { font-size:14vmin; line-height:1.1; }
+  #icon { font-size:13vmin; line-height:1.1; }
   #temp { font-size:18vmin; font-weight:200; line-height:1; }
-  #desc { font-size:4vmin; color:#cde; margin-top:1vmin; }
+  #desc { font-size:4.2vmin; margin-top:1vmin; }
   #details { display:-webkit-flex; display:flex; -webkit-justify-content:center; justify-content:center;
-    margin-top:2vmin; font-size:3.2vmin; color:#9ab; }
+    margin-top:2vmin; font-size:3.2vmin; color:#e8eef2; }
   #details span { margin:0 2.5vmin; }
   #days { display:-webkit-flex; display:flex; -webkit-justify-content:space-between; justify-content:space-between; }
   .day { -webkit-flex:1; flex:1; margin:0 0.8%; padding:1.6vmin 0; text-align:center;
-    background:#14181c; border-radius:12px; }
-  .day .n { font-size:3vmin; color:#9ab; text-transform:uppercase; }
+    background:rgba(0,0,0,0.38); border:1px solid rgba(255,255,255,0.12); border-radius:14px; }
+  .day .n { font-size:3vmin; color:#cfdae2; text-transform:uppercase; }
   .day .i { font-size:6.5vmin; margin:0.6vmin 0; }
   .day .t { font-size:3.2vmin; }
   .day .t b { font-weight:600; }
-  .day .t i { font-style:normal; color:#789; }
-  .day .p { font-size:2.6vmin; color:#6cf; margin-top:0.4vmin; }
-  #status { text-align:center; font-size:2.2vmin; color:#567; }
-  #status.err { color:#e96; }
+  .day .t i { font-style:normal; color:#b6c4cf; }
+  .day .p { font-size:2.6vmin; color:#9fdcff; margin-top:0.4vmin; }
+  #status { text-align:center; font-size:2.2vmin; color:#c5d0d8; }
+  #status.err { color:#ffb27a; }
   #dim { position:fixed; top:0; left:0; right:0; bottom:0; background:#000; opacity:0; pointer-events:none; }
 </style>
 </head>
 <body>
+<div class="layer" id="grad"></div>
+<div class="layer photo" id="photoA"></div>
+<div class="layer photo" id="photoB"></div>
+<div class="layer" id="scrim"></div>
+<div class="layer" id="fx"></div>
+
 <div id="wrap">
   <div id="top">
     <div id="clock">--:--</div>
@@ -62,54 +88,128 @@
   // ---------- Configuracion ----------
   var LAT = 41.3874, LON = 2.1686;
   var REFRESH_MIN = 15;
+  var FOTOS = "fondos/";          // carpeta de fotos dentro del repositorio
   var URL = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
     "&timezone=Europe%2FMadrid&forecast_days=5&wind_speed_unit=kmh";
 
-  var DIAS = ["dom", "lun", "mar", "mi\u00e9", "jue", "vie", "s\u00e1b"];
-  var DIAS_L = ["domingo", "lunes", "martes", "mi\u00e9rcoles", "jueves", "viernes", "s\u00e1bado"];
+  var DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  var DIAS_L = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
   var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
                "septiembre", "octubre", "noviembre", "diciembre"];
 
+  // Degradados de respaldo (se ven siempre debajo de la foto)
+  var GRADS = {
+    "despejado-dia":   "linear-gradient(to bottom,#2b7fd0,#7ec3f2)",
+    "despejado-noche": "linear-gradient(to bottom,#050b1e,#1c2b57)",
+    "nublado":         "linear-gradient(to bottom,#5d6b78,#a3afb8)",
+    "lluvia":          "linear-gradient(to bottom,#2c3a47,#56697a)",
+    "tormenta":        "linear-gradient(to bottom,#14161f,#3a3f55)",
+    "nieve":           "linear-gradient(to bottom,#7d8fa3,#d9e4ee)",
+    "niebla":          "linear-gradient(to bottom,#70787e,#b8bec2)"
+  };
+
   function wmo(code) {
-    if (code === 0) return ["\u2600\uFE0F", "Despejado"];
-    if (code === 1) return ["\uD83C\uDF24", "Poco nuboso"];
-    if (code === 2) return ["\u26C5", "Parcialmente nuboso"];
-    if (code === 3) return ["\u2601\uFE0F", "Nublado"];
-    if (code === 45 || code === 48) return ["\uD83C\uDF2B", "Niebla"];
-    if (code >= 51 && code <= 57) return ["\uD83C\uDF26", "Llovizna"];
-    if (code >= 61 && code <= 67) return ["\uD83C\uDF27", "Lluvia"];
-    if (code >= 71 && code <= 77) return ["\u2744\uFE0F", "Nieve"];
-    if (code >= 80 && code <= 82) return ["\uD83C\uDF27", "Chubascos"];
-    if (code === 85 || code === 86) return ["\u2744\uFE0F", "Chubascos de nieve"];
-    if (code >= 95) return ["\u26C8", "Tormenta"];
-    return ["\u2601\uFE0F", "Variable"];
+    if (code === 0) return ["☀️", "Despejado"];
+    if (code === 1) return ["🌤", "Poco nuboso"];
+    if (code === 2) return ["⛅", "Parcialmente nuboso"];
+    if (code === 3) return ["☁️", "Nublado"];
+    if (code === 45 || code === 48) return ["🌫", "Niebla"];
+    if (code >= 51 && code <= 57) return ["🌦", "Llovizna"];
+    if (code >= 61 && code <= 67) return ["🌧", "Lluvia"];
+    if (code >= 71 && code <= 77) return ["❄️", "Nieve"];
+    if (code >= 80 && code <= 82) return ["🌧", "Chubascos"];
+    if (code === 85 || code === 86) return ["❄️", "Chubascos de nieve"];
+    if (code >= 95) return ["⛈", "Tormenta"];
+    return ["☁️", "Variable"];
+  }
+
+  // Codigo del tiempo + dia/noche -> nombre de escena (= nombre de la foto)
+  function escena(code, isDay) {
+    if (code <= 1) return isDay ? "despejado-dia" : "despejado-noche";
+    if (code === 2 || code === 3) return "nublado";
+    if (code === 45 || code === 48) return "niebla";
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "nieve";
+    if (code >= 95) return "tormenta";
+    if (code >= 51) return "lluvia";
+    return "nublado";
   }
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+  // ---------- Fondo ----------
+  var escenaActual = "", capa = "A";
+
+  function efectos(nombre) {
+    var fx = $("fx"), html = "", i, n, left, dur, delay;
+    if (nombre === "lluvia" || nombre === "tormenta") {
+      n = nombre === "tormenta" ? 45 : 32;
+      for (i = 0; i < n; i++) {
+        left = Math.round(Math.random() * 100);
+        dur = (0.7 + Math.random() * 0.6).toFixed(2);
+        delay = (Math.random() * 2).toFixed(2);
+        html += '<div class="drop" style="left:' + left + '%;-webkit-animation-duration:' + dur + 's;animation-duration:' + dur +
+                's;-webkit-animation-delay:-' + delay + 's;animation-delay:-' + delay + 's"></div>';
+      }
+    } else if (nombre === "nieve") {
+      for (i = 0; i < 28; i++) {
+        left = Math.round(Math.random() * 100);
+        dur = (5 + Math.random() * 5).toFixed(1);
+        delay = (Math.random() * 8).toFixed(1);
+        html += '<div class="flake" style="left:' + left + '%;-webkit-animation-duration:' + dur + 's;animation-duration:' + dur +
+                's;-webkit-animation-delay:-' + delay + 's;animation-delay:-' + delay + 's"></div>';
+      }
+    }
+    fx.innerHTML = html;
+  }
+
+  function ponerFondo(nombre) {
+    if (nombre === escenaActual) return;
+    escenaActual = nombre;
+    $("grad").style.background = GRADS[nombre];
+    efectos(nombre);
+
+    // Intentar cargar la foto; si no existe, se queda el degradado
+    var img = new Image();
+    img.onload = function () {
+      if (nombre !== escenaActual) return;
+      var nueva = capa === "A" ? "photoB" : "photoA";
+      var vieja = capa === "A" ? "photoA" : "photoB";
+      $(nueva).style.backgroundImage = "url(" + FOTOS + nombre + ".jpg)";
+      $(nueva).className = "layer photo on";
+      $(vieja).className = "layer photo";
+      capa = capa === "A" ? "B" : "A";
+    };
+    img.onerror = function () {
+      $("photoA").className = "layer photo";
+      $("photoB").className = "layer photo";
+    };
+    img.src = FOTOS + nombre + ".jpg";
+  }
 
   // ---------- Reloj ----------
   function tick() {
     var d = new Date();
     $("clock").innerHTML = pad(d.getHours()) + ":" + pad(d.getMinutes());
     $("date").innerHTML = DIAS_L[d.getDay()] + ", " + d.getDate() + " de " + MESES[d.getMonth()];
-    // Atenuar pantalla de noche (23:00 - 07:00)
     var h = d.getHours();
-    $("dim").style.opacity = (h >= 23 || h < 7) ? "0.7" : "0";
+    $("dim").style.opacity = (h >= 23 || h < 7) ? "0.55" : "0";
   }
 
   // ---------- Pintar datos ----------
   function render(data) {
     var c = data.current, dl = data.daily, i, html = "";
+    var isDay = c.is_day === undefined ? 1 : c.is_day;
     var w = wmo(c.weather_code);
     $("icon").innerHTML = w[0];
     $("temp").innerHTML = Math.round(c.temperature_2m) + "&deg;";
     $("desc").innerHTML = w[1];
-    $("feel").innerHTML = "Sensaci\u00f3n " + Math.round(c.apparent_temperature) + "\u00b0";
+    $("feel").innerHTML = "Sensación " + Math.round(c.apparent_temperature) + "°";
     $("hum").innerHTML = "Humedad " + Math.round(c.relative_humidity_2m) + "%";
     $("wind").innerHTML = "Viento " + Math.round(c.wind_speed_10m) + " km/h";
+    ponerFondo(escena(c.weather_code, isDay));
 
     for (i = 0; i < dl.time.length; i++) {
       var p = dl.time[i].split("-");
@@ -117,8 +217,8 @@
       var dw = wmo(dl.weather_code[i]);
       html += '<div class="day"><div class="n">' + (i === 0 ? "hoy" : DIAS[dt.getDay()]) + '</div>' +
               '<div class="i">' + dw[0] + '</div>' +
-              '<div class="t"><b>' + Math.round(dl.temperature_2m_max[i]) + '\u00b0</b> <i>' +
-              Math.round(dl.temperature_2m_min[i]) + '\u00b0</i></div>' +
+              '<div class="t"><b>' + Math.round(dl.temperature_2m_max[i]) + '°</b> <i>' +
+              Math.round(dl.temperature_2m_min[i]) + '°</i></div>' +
               '<div class="p">' + (dl.precipitation_probability_max[i] || 0) + '%</div></div>';
     }
     $("days").innerHTML = html;
@@ -148,7 +248,7 @@
           render(data);
           save(data);
           var n = new Date();
-          setStatus("Actualizado " + pad(n.getHours()) + ":" + pad(n.getMinutes()) + " \u00b7 Open-Meteo", false);
+          setStatus("Actualizado " + pad(n.getHours()) + ":" + pad(n.getMinutes()) + " · Open-Meteo", false);
           return;
         } catch (e) {}
       }
@@ -164,14 +264,15 @@
     if (c) {
       render(c.d);
       var n = new Date(c.t);
-      setStatus("Sin conexi\u00f3n con la API. Mostrando datos de " + pad(n.getHours()) + ":" + pad(n.getMinutes()), true);
+      setStatus("Sin conexión con la API. Mostrando datos de " + pad(n.getHours()) + ":" + pad(n.getMinutes()), true);
     } else {
       $("desc").innerHTML = "No se pudo conectar";
-      setStatus("Error de conexi\u00f3n o de certificado HTTPS. Reintentando en unos minutos.", true);
+      setStatus("Error de conexión o de certificado HTTPS. Reintentando en unos minutos.", true);
     }
   }
 
   // ---------- Inicio ----------
+  ponerFondo("despejado-noche");
   tick();
   setInterval(tick, 1000);
   fetchWeather();
