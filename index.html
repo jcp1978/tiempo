@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tiempo Barcelona</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+  html, body { margin:0; padding:0; height:100%; background:#000; color:#f2f2f2;
+    font-family:-apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; overflow:hidden; }
+  #wrap { height:100%; padding:3% 4%; -webkit-box-sizing:border-box; box-sizing:border-box;
+    display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
+    -webkit-justify-content:space-between; justify-content:space-between; }
+  #top { text-align:center; }
+  #clock { font-size:16vmin; font-weight:200; letter-spacing:0.02em; line-height:1; }
+  #date { font-size:3.6vmin; color:#9aa; margin-top:1vmin; text-transform:capitalize; }
+  #city { font-size:3vmin; color:#6cf; margin-top:1vmin; letter-spacing:0.2em; text-transform:uppercase; }
+  #now { text-align:center; }
+  #icon { font-size:14vmin; line-height:1.1; }
+  #temp { font-size:18vmin; font-weight:200; line-height:1; }
+  #desc { font-size:4vmin; color:#cde; margin-top:1vmin; }
+  #details { display:-webkit-flex; display:flex; -webkit-justify-content:center; justify-content:center;
+    margin-top:2vmin; font-size:3.2vmin; color:#9ab; }
+  #details span { margin:0 2.5vmin; }
+  #days { display:-webkit-flex; display:flex; -webkit-justify-content:space-between; justify-content:space-between; }
+  .day { -webkit-flex:1; flex:1; margin:0 0.8%; padding:1.6vmin 0; text-align:center;
+    background:#14181c; border-radius:12px; }
+  .day .n { font-size:3vmin; color:#9ab; text-transform:uppercase; }
+  .day .i { font-size:6.5vmin; margin:0.6vmin 0; }
+  .day .t { font-size:3.2vmin; }
+  .day .t b { font-weight:600; }
+  .day .t i { font-style:normal; color:#789; }
+  .day .p { font-size:2.6vmin; color:#6cf; margin-top:0.4vmin; }
+  #status { text-align:center; font-size:2.2vmin; color:#567; }
+  #status.err { color:#e96; }
+  #dim { position:fixed; top:0; left:0; right:0; bottom:0; background:#000; opacity:0; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="top">
+    <div id="clock">--:--</div>
+    <div id="date"></div>
+    <div id="city">Barcelona</div>
+  </div>
+  <div id="now">
+    <div id="icon"></div>
+    <div id="temp">--&deg;</div>
+    <div id="desc">Cargando...</div>
+    <div id="details">
+      <span id="feel"></span><span id="hum"></span><span id="wind"></span>
+    </div>
+  </div>
+  <div id="days"></div>
+  <div id="status"></div>
+</div>
+<div id="dim"></div>
+
+<script>
+(function () {
+  // ---------- Configuracion ----------
+  var LAT = 41.3874, LON = 2.1686;
+  var REFRESH_MIN = 15;
+  var URL = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
+    "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+    "&timezone=Europe%2FMadrid&forecast_days=5&wind_speed_unit=kmh";
+
+  var DIAS = ["dom", "lun", "mar", "mi\u00e9", "jue", "vie", "s\u00e1b"];
+  var DIAS_L = ["domingo", "lunes", "martes", "mi\u00e9rcoles", "jueves", "viernes", "s\u00e1bado"];
+  var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+               "septiembre", "octubre", "noviembre", "diciembre"];
+
+  function wmo(code) {
+    if (code === 0) return ["\u2600\uFE0F", "Despejado"];
+    if (code === 1) return ["\uD83C\uDF24", "Poco nuboso"];
+    if (code === 2) return ["\u26C5", "Parcialmente nuboso"];
+    if (code === 3) return ["\u2601\uFE0F", "Nublado"];
+    if (code === 45 || code === 48) return ["\uD83C\uDF2B", "Niebla"];
+    if (code >= 51 && code <= 57) return ["\uD83C\uDF26", "Llovizna"];
+    if (code >= 61 && code <= 67) return ["\uD83C\uDF27", "Lluvia"];
+    if (code >= 71 && code <= 77) return ["\u2744\uFE0F", "Nieve"];
+    if (code >= 80 && code <= 82) return ["\uD83C\uDF27", "Chubascos"];
+    if (code === 85 || code === 86) return ["\u2744\uFE0F", "Chubascos de nieve"];
+    if (code >= 95) return ["\u26C8", "Tormenta"];
+    return ["\u2601\uFE0F", "Variable"];
+  }
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+  // ---------- Reloj ----------
+  function tick() {
+    var d = new Date();
+    $("clock").innerHTML = pad(d.getHours()) + ":" + pad(d.getMinutes());
+    $("date").innerHTML = DIAS_L[d.getDay()] + ", " + d.getDate() + " de " + MESES[d.getMonth()];
+    // Atenuar pantalla de noche (23:00 - 07:00)
+    var h = d.getHours();
+    $("dim").style.opacity = (h >= 23 || h < 7) ? "0.7" : "0";
+  }
+
+  // ---------- Pintar datos ----------
+  function render(data) {
+    var c = data.current, dl = data.daily, i, html = "";
+    var w = wmo(c.weather_code);
+    $("icon").innerHTML = w[0];
+    $("temp").innerHTML = Math.round(c.temperature_2m) + "&deg;";
+    $("desc").innerHTML = w[1];
+    $("feel").innerHTML = "Sensaci\u00f3n " + Math.round(c.apparent_temperature) + "\u00b0";
+    $("hum").innerHTML = "Humedad " + Math.round(c.relative_humidity_2m) + "%";
+    $("wind").innerHTML = "Viento " + Math.round(c.wind_speed_10m) + " km/h";
+
+    for (i = 0; i < dl.time.length; i++) {
+      var p = dl.time[i].split("-");
+      var dt = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+      var dw = wmo(dl.weather_code[i]);
+      html += '<div class="day"><div class="n">' + (i === 0 ? "hoy" : DIAS[dt.getDay()]) + '</div>' +
+              '<div class="i">' + dw[0] + '</div>' +
+              '<div class="t"><b>' + Math.round(dl.temperature_2m_max[i]) + '\u00b0</b> <i>' +
+              Math.round(dl.temperature_2m_min[i]) + '\u00b0</i></div>' +
+              '<div class="p">' + (dl.precipitation_probability_max[i] || 0) + '%</div></div>';
+    }
+    $("days").innerHTML = html;
+  }
+
+  function setStatus(msg, isErr) {
+    $("status").innerHTML = msg;
+    $("status").className = isErr ? "err" : "";
+  }
+
+  function save(data) {
+    try { localStorage.setItem("tiempoBCN", JSON.stringify({ t: new Date().getTime(), d: data })); } catch (e) {}
+  }
+  function load() {
+    try { var s = localStorage.getItem("tiempoBCN"); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+  }
+
+  // ---------- Peticion (XMLHttpRequest, compatible con iOS 9) ----------
+  function fetchWeather() {
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", URL, true);
+    xhr.timeout = 20000;
+    xhr.onload = function () {
+      if (xhr.status === 200) {
+        try {
+          var data = JSON.parse(xhr.responseText);
+          render(data);
+          save(data);
+          var n = new Date();
+          setStatus("Actualizado " + pad(n.getHours()) + ":" + pad(n.getMinutes()) + " \u00b7 Open-Meteo", false);
+          return;
+        } catch (e) {}
+      }
+      fail();
+    };
+    xhr.onerror = fail;
+    xhr.ontimeout = fail;
+    xhr.send();
+  }
+
+  function fail() {
+    var c = load();
+    if (c) {
+      render(c.d);
+      var n = new Date(c.t);
+      setStatus("Sin conexi\u00f3n con la API. Mostrando datos de " + pad(n.getHours()) + ":" + pad(n.getMinutes()), true);
+    } else {
+      $("desc").innerHTML = "No se pudo conectar";
+      setStatus("Error de conexi\u00f3n o de certificado HTTPS. Reintentando en unos minutos.", true);
+    }
+  }
+
+  // ---------- Inicio ----------
+  tick();
+  setInterval(tick, 1000);
+  fetchWeather();
+  setInterval(fetchWeather, REFRESH_MIN * 60 * 1000);
+})();
+</script>
+</body>
+</html>
