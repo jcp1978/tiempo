@@ -80,12 +80,10 @@
     box-shadow:0 0 4vmin 1.5vmin rgba(255,200,60,0.65), 0 0 12vmin 4vmin rgba(255,170,40,0.35); }
 
   /* ---- Amanecer / anochecer (esquina superior izquierda) ---- */
-  #sol { position:fixed; top:3.5%; left:4%; font-size:2.9vmin; line-height:1.45; color:#fff;
-    text-shadow:0 2px 8px rgba(0,0,0,0.7); pointer-events:none; }
-  #sol .big { font-size:3.4vmin; }
-  #sol .big b { font-weight:600; }
-  #sol .sub { font-size:2.4vmin; color:#d5e2ea; margin-top:0.8vmin; }
-  #sol .next { font-size:2.5vmin; color:#9fdcff; margin-top:0.8vmin; }
+  #sol { position:fixed; top:3.5%; left:4%; color:#fff; text-shadow:0 2px 8px rgba(0,0,0,0.7); pointer-events:none; }
+  #sol .row { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; margin-bottom:1.2vmin; }
+  #sol .ico { width:9vmin; height:9vmin; margin-right:1.6vmin; -webkit-flex:none; flex:none; }
+  #sol .hora { font-size:5.2vmin; font-weight:300; letter-spacing:0.02em; }
 </style>
 </head>
 <body>
@@ -311,15 +309,27 @@
   function infoSol(dl) {
     ultimoDaily = dl;
     if (!dl || !dl.sunrise || !dl.sunset) { $("sol").innerHTML = ""; return; }
-    var now = new Date(), sr = aFecha(dl.sunrise[0]), ss = aFecha(dl.sunset[0]), next = "";
-    if (now < sr) { next = "Amanece en " + dur(sr - now); }
-    else if (now < ss) { next = "Anochece en " + dur(ss - now); }
-    else if (dl.sunrise[1]) { next = "Amanece en " + dur(aFecha(dl.sunrise[1]) - now); }
     $("sol").innerHTML =
-      '<div class="big">🌅 Amanece <b>' + hhmm(dl.sunrise[0]) + '</b></div>' +
-      '<div class="big">🌇 Anochece <b>' + hhmm(dl.sunset[0]) + '</b></div>' +
-      '<div class="sub">Día de ' + dur(ss - sr) + '</div>' +
-      '<div class="next">' + next + '</div>';
+      '<div class="row">' + iconoSol(true) + '<div class="hora">' + hhmm(dl.sunrise[0]) + '</div></div>' +
+      '<div class="row">' + iconoSol(false) + '<div class="hora">' + hhmm(dl.sunset[0]) + '</div></div>';
+  }
+
+  // Icono: medio sol sobre el horizonte + flecha (arriba = amanece, abajo = anochece)
+  function iconoSol(sube) {
+    var col = sube ? "#ffd54a" : "#ff8a4d", i, a, rays = "", ang = [-165, -130, -50, -15];
+    for (i = 0; i < ang.length; i++) {
+      a = ang[i] * Math.PI / 180;
+      rays += '<line x1="' + (32 + 18 * Math.cos(a)).toFixed(1) + '" y1="' + (46 + 18 * Math.sin(a)).toFixed(1) +
+              '" x2="' + (32 + 24 * Math.cos(a)).toFixed(1) + '" y2="' + (46 + 24 * Math.sin(a)).toFixed(1) + '"/>';
+    }
+    var flecha = sube
+      ? '<path d="M32 26 L32 7 M24 15 L32 6 L40 15"/>'
+      : '<path d="M32 6 L32 25 M24 17 L32 26 L40 17"/>';
+    return '<svg class="ico" viewBox="0 0 64 64">' +
+      '<path d="M17 46 A15 15 0 0 1 47 46 Z" fill="' + col + '"/>' +
+      '<g stroke="' + col + '" stroke-width="3" stroke-linecap="round" fill="none">' + rays + flecha + '</g>' +
+      '<g stroke="#ffffff" stroke-width="3" stroke-linecap="round">' +
+      '<line x1="6" y1="46" x2="58" y2="46"/><line x1="16" y1="54" x2="48" y2="54" stroke-opacity="0.55"/></g></svg>';
   }
 
   // ---------- Reloj ----------
