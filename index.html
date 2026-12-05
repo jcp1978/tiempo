@@ -438,7 +438,7 @@
   }
 
   function setStatus(msg, isErr) {
-    $("status").innerHTML = msg + " · v10";
+    $("status").innerHTML = msg + " · v11";
     $("status").className = isErr ? "err" : "";
   }
 
@@ -457,7 +457,9 @@
     xhr.timeout = 20000;
     xhr.onload = function () {
       if (xhr.status === 200) {
-        try { ok(JSON.parse(xhr.responseText)); } catch (e) { ko("datos no válidos"); }
+        var d;
+        try { d = JSON.parse(xhr.responseText); } catch (e) { ko("datos no válidos"); return; }
+        try { ok(d); } catch (e2) { ko("error al mostrar: " + e2.message); }
       } else { ko("HTTP " + xhr.status); }
     };
     xhr.onerror = function () { ko("error de red/certificado"); };
@@ -477,26 +479,28 @@
 
   // 1) datos.json del mismo sitio (lo actualiza GitHub cada 15 min; no depende de certificados externos)
   // 2) si no existe o esta desactualizado, la API de Open-Meteo directamente
+  var motivoLocal = "";
   function fetchWeather() {
     pedir("datos.json?t=" + new Date().getTime(), function (d) {
       var edad = d && d.current && d.current.time ? new Date().getTime() - aFecha(d.current.time).getTime() : 1e12;
       if (d && d.current && d.daily && edad < 3 * 3600 * 1000) { aceptar(d, "datos.json"); }
-      else { directa(); }
-    }, function () { directa(); });
+      else { motivoLocal = "obsoleto o incompleto"; directa(); }
+    }, function (m) { motivoLocal = m; directa(); });
   }
   function directa() {
-    pedir(URL, function (d) { aceptar(d, "Open-Meteo"); }, function (m) { fail(m); });
+    pedir(URL, function (d) { aceptar(d, "Open-Meteo"); },
+      function (m) { fail("datos.json: " + motivoLocal + " / API: " + m); });
   }
 
   var fallos = 0, temporizador = null;
 
   // Al fallar, reintenta pronto (10 s, 20 s, 40 s... hasta 5 min), no a los 15 minutos.
   function fail(motivo) {
-    var c = load(), seg = Math.min(10 * Math.pow(2, fallos), 300);
+    var c = load(), seg = Math.min(10 * Math.pow(2, fallos), 60);
     fallos++;
     if (temporizador) { clearTimeout(temporizador); }
     temporizador = setTimeout(fetchWeather, seg * 1000);
-    var reint = "Reintento en " + seg + " s";
+    var reint = "Reintento en " + seg + " s \u00b7 " + (window.navigator.standalone ? "mini-app" : "Safari");
     if (c) {
       render(c.d);
       var n = new Date(c.t);
