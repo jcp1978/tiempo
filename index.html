@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Tiempo Barcelona</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
@@ -431,7 +433,7 @@
   }
 
   function setStatus(msg, isErr) {
-    $("status").innerHTML = msg + " · v8";
+    $("status").innerHTML = msg + " · v9";
     $("status").className = isErr ? "err" : "";
   }
 
@@ -443,27 +445,42 @@
   }
 
   // ---------- Peticion (XMLHttpRequest, compatible con iOS 9) ----------
-  function fetchWeather() {
+  // Pide un JSON y devuelve el resultado o el motivo del fallo
+  function pedir(url, ok, ko) {
     var xhr = new XMLHttpRequest();
-    xhr.open("GET", URL, true);
+    xhr.open("GET", url, true);
     xhr.timeout = 20000;
     xhr.onload = function () {
       if (xhr.status === 200) {
-        try {
-          var data = JSON.parse(xhr.responseText);
-          render(data);
-          fallos = 0;
-          save(data);
-          var n = new Date();
-          setStatus("Actualizado " + pad(n.getHours()) + ":" + pad(n.getMinutes()) + " · Open-Meteo", false);
-          return;
-        } catch (e) { fail("datos no válidos"); return; }
-      }
-      fail("HTTP " + xhr.status);
+        try { ok(JSON.parse(xhr.responseText)); } catch (e) { ko("datos no válidos"); }
+      } else { ko("HTTP " + xhr.status); }
     };
-    xhr.onerror = function () { fail("error de red/certificado"); };
-    xhr.ontimeout = function () { fail("tiempo agotado"); };
+    xhr.onerror = function () { ko("error de red/certificado"); };
+    xhr.ontimeout = function () { ko("tiempo agotado"); };
     xhr.send();
+  }
+
+  function aceptar(data, fuente) {
+    render(data);
+    fallos = 0;
+    save(data);
+    var hora = data.current && data.current.time ? data.current.time.substring(11, 16) : "";
+    var n = new Date();
+    setStatus("Actualizado " + pad(n.getHours()) + ":" + pad(n.getMinutes()) + " · " + fuente +
+              (hora && fuente === "datos.json" ? " (" + hora + ")" : ""), false);
+  }
+
+  // 1) datos.json del mismo sitio (lo actualiza GitHub cada 15 min; no depende de certificados externos)
+  // 2) si no existe o esta desactualizado, la API de Open-Meteo directamente
+  function fetchWeather() {
+    pedir("datos.json?t=" + new Date().getTime(), function (d) {
+      var edad = d && d.current && d.current.time ? new Date().getTime() - aFecha(d.current.time).getTime() : 1e12;
+      if (d && d.current && d.daily && edad < 3 * 3600 * 1000) { aceptar(d, "datos.json"); }
+      else { directa(); }
+    }, function () { directa(); });
+  }
+  function directa() {
+    pedir(URL, function (d) { aceptar(d, "Open-Meteo"); }, function (m) { fail(m); });
   }
 
   var fallos = 0, temporizador = null;
