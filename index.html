@@ -47,7 +47,7 @@
     margin-top:2vmin; font-size:3.2vmin; color:#e8eef2; }
   #details span { margin:0 2.5vmin; }
   #days { display:-webkit-flex; display:flex; -webkit-justify-content:space-between; justify-content:space-between; }
-  .day { -webkit-flex:1; flex:1; margin:0 0.5%; padding:1.6vmin 0; text-align:center;
+  .day { -webkit-flex:1; flex:1; margin:0 0.5%; padding:1.6vmin 0; text-align:center; cursor:pointer;
     background:rgba(0,0,0,0.38); border:1px solid rgba(255,255,255,0.12); border-radius:14px; }
   .day .n { font-size:3vmin; color:#cfdae2; text-transform:uppercase; }
   .day .i { width:9vmin; height:9vmin; margin:0.6vmin auto; }
@@ -55,6 +55,29 @@
   .day .t b { font-weight:600; }
   .day .t i { font-style:normal; color:#b6c4cf; }
   .day .p { font-size:2.6vmin; color:#9fdcff; margin-top:0.4vmin; }
+  /* ---- Vista de un dia completo (ocupa el espacio de las 7 tarjetas) ---- */
+  #days .dvw { -webkit-flex:1; flex:1; display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
+    min-height:0; padding:1.1vmin 2vmin 0.8vmin 2vmin; -webkit-box-sizing:border-box; box-sizing:border-box;
+    background:rgba(0,0,0,0.38); border:1px solid rgba(255,255,255,0.12); border-radius:14px; }
+  .dvh { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center;
+    -webkit-justify-content:space-between; justify-content:space-between; }
+  .dvt { font-size:2.9vmin; color:#e8eef2; text-transform:uppercase; letter-spacing:0.04em; }
+  .dvb { font-size:2.5vmin; padding:0.4vmin 1.5vmin; border:1px solid #9fdcff; border-radius:3vmin; cursor:pointer;
+    background:rgba(0,0,0,0.35); color:#9fdcff; font-family:inherit; -webkit-appearance:none; appearance:none; white-space:nowrap; }
+  .dvn { display:-webkit-flex; display:flex; margin-top:0.3vmin; }
+  .dvn .c { -webkit-flex:1; flex:1; text-align:center; }
+  .dvn .c span { display:block; font-size:2.1vmin; color:#b6c4cf; text-transform:uppercase; letter-spacing:0.05em; }
+  .dvn .c b { font-size:3.3vmin; font-weight:600; }
+  .dvn .c.lluvia b { color:#9fdcff; }
+  .dvz { -webkit-flex:1; flex:1; min-height:0; margin-top:0.3vmin; }
+  .dvz svg { width:100%; height:100%; display:block; }
+  .dvna { height:100%; display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center;
+    -webkit-justify-content:center; justify-content:center; font-size:2.5vmin; color:#b6c4cf; }
+  .dg { stroke:rgba(255,255,255,0.16); stroke-width:1; }
+  .ca { fill:none; stroke:#9fdcff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .cs { fill:none; stroke:#ffd54a; stroke-width:2; stroke-dasharray:6 4; stroke-linecap:round; stroke-linejoin:round; }
+  .dvx { display:-webkit-flex; display:flex; -webkit-justify-content:space-between; justify-content:space-between;
+    font-size:2.1vmin; color:#b6c4cf; margin-top:0.2vmin; }
   #status { text-align:center; font-size:2.2vmin; color:#c5d0d8; }
   #status.err { color:#ffb27a; }
   #dim { position:fixed; top:0; left:0; right:0; bottom:0; background:#000; opacity:0; pointer-events:none; z-index:30; }
@@ -203,6 +226,7 @@
   var GEO2_BASE = "https://photon.komoot.io/api/";   // buscador de reserva
   var CAMPOS = "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
+    "&hourly=temperature_2m,apparent_temperature" +
     "&timezone=auto&forecast_days=7&wind_speed_unit=kmh";
 
   var DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
@@ -427,10 +451,6 @@
   // ---------- Amanecer / anochecer ----------
   var ultimoDaily = null;
   function hhmm(s) { return s.substring(11, 16); }
-  function aFecha(s) {
-    return new Date(parseInt(s.substr(0, 4), 10), parseInt(s.substr(5, 2), 10) - 1, parseInt(s.substr(8, 2), 10),
-                    parseInt(s.substr(11, 2), 10), parseInt(s.substr(14, 2), 10));
-  }
   function dur(ms) {
     var m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60);
     return h > 0 ? h + " h " + pad(m % 60) + " min" : m + " min";
@@ -481,6 +501,7 @@
   var BCN = { n: "Barcelona", a: "BAR", lat: 41.3874, lon: 2.1686 };
   var estado = leerEstado();
   var ofsCiudad = null, busq = 0, previa = null;   // previa = ciudad buscada que aun no esta guardada
+  var ultimoData = null, vistaDia = -1, tDia = null;   // vistaDia: dia abierto (-1 = prevision de 7 dias)
 
   function leerEstado() {
     try {
@@ -491,8 +512,7 @@
   }
   function guardarEstado() { try { localStorage.setItem("tiempoCiudades", JSON.stringify(estado)); } catch (e) {} }
   function ciudadActual() { return previa || estado.s[estado.i]; }
-  function esBCN(c) { return Math.abs(c.lat - 41.39) < 0.15 && Math.abs(c.lon - 2.17) < 0.15; }
-  function claveCache(c) { return esBCN(c) ? "tiempoBCN" : "tiempoC_" + c.lat.toFixed(2) + "_" + c.lon.toFixed(2); }
+  function claveCache(c) { return "tiempoC_" + c.lat.toFixed(2) + "_" + c.lon.toFixed(2); }
   function urlPrevision(c) { return FC_BASE + "?latitude=" + c.lat + "&longitude=" + c.lon + CAMPOS; }
   function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
@@ -513,7 +533,7 @@
 
   // ---------- Pintar datos ----------
   function render(data) {
-    var c = data.current, dl = data.daily, i, html = "";
+    var c = data.current, dl = data.daily;
     var isDay = c.is_day === undefined ? 1 : c.is_day;
     var w = wmo(c.weather_code);
     ofsCiudad = typeof data.utc_offset_seconds === "number" ? data.utc_offset_seconds : null;
@@ -527,22 +547,138 @@
     cielo(c.weather_code, isDay);
     infoSol(dl);
     tick();
+    ultimoData = data;
 
+    if (vistaDia >= 0) { pintarDia(vistaDia); } else { pintarDias(data); }
+  }
+
+  // ---------- Vista de un dia: cifras + curvas de 24 h ----------
+  function pintarDias(data) {
+    var dl = data.daily, i, p, dt, html = "", cont = $("days");
+    if (!dl || !dl.time) { cont.style.height = ""; cont.innerHTML = ""; return; }
     for (i = 0; i < dl.time.length; i++) {
-      var p = dl.time[i].split("-");
-      var dt = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
-      var dw = wmo(dl.weather_code[i]);
+      p = dl.time[i].split("-");
+      dt = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
       html += '<div class="day"><div class="n">' + (i === 0 ? "hoy" : DIAS[dt.getDay()]) + '</div>' +
               '<div class="i">' + climaSVG(dl.weather_code[i], 1) + '</div>' +
               '<div class="t"><b>' + Math.round(dl.temperature_2m_max[i]) + '°</b> <i>' +
               Math.round(dl.temperature_2m_min[i]) + '°</i></div>' +
               '<div class="p">' + (dl.precipitation_probability_max[i] || 0) + '%</div></div>';
     }
-    $("days").innerHTML = html;
+    cont.style.height = "";
+    cont.innerHTML = html;
+    for (i = 0; i < cont.children.length; i++) {
+      (function (k) {
+        cont.children[k].onclick = function () { abrirDia(k); };
+      })(i);
+    }
+  }
+
+  function abrirDia(i) {
+    if (!ultimoData || !ultimoData.daily || !ultimoData.daily.time || i < 0 || i >= ultimoData.daily.time.length) { return; }
+    if (vistaDia < 0) { $("days").style.height = $("days").offsetHeight + "px"; }
+    vistaDia = i;
+    pintarDia(i);
+    if (tDia) { clearTimeout(tDia); }
+    tDia = setTimeout(volver7, 60000);
+  }
+
+  function volver7() {
+    if (tDia) { clearTimeout(tDia); tDia = null; }
+    vistaDia = -1;
+    if (ultimoData) { pintarDias(ultimoData); }
+    else { $("days").style.height = ""; $("days").innerHTML = ""; }
+  }
+
+  function horasDia(d, fecha) {
+    if (!d.hourly || !d.hourly.time || !d.hourly.temperature_2m) { return null; }
+    var a = [], s = [], i, v1, v2;
+    for (i = 0; i < d.hourly.time.length; i++) {
+      if (d.hourly.time[i].substring(0, 10) !== fecha) { continue; }
+      v1 = d.hourly.temperature_2m[i];
+      v2 = d.hourly.apparent_temperature ? d.hourly.apparent_temperature[i] : v1;
+      if (typeof v1 === "number" && typeof v2 === "number") { a.push(v1); s.push(v2); }
+    }
+    return a.length > 1 ? { a: a, s: s } : null;
+  }
+
+  function mediaDe(v) {
+    var i, n = 0, total = 0;
+    for (i = 0; i < v.length; i++) { if (typeof v[i] === "number") { total += v[i]; n++; } }
+    return n ? Math.round(total / n) : null;
+  }
+
+  function puntos(vals, lo, hi, w, h, ox, oy) {
+    var i, n = vals.length, s = "", x, y;
+    for (i = 0; i < n; i++) {
+      x = ox + (n > 1 ? (i / (n - 1)) * w : 0);
+      y = oy + h - ((vals[i] - lo) / (hi - lo)) * h;
+      s += (i ? " " : "") + x.toFixed(1) + "," + y.toFixed(1);
+    }
+    return s;
+  }
+
+  function curvaSVG(h, W, H) {
+    var lo = h.a[0], hi = h.a[0], i, v, pad = 4;
+    for (i = 0; i < h.a.length; i++) {
+      v = Math.min(h.a[i], h.s[i]); if (v < lo) { lo = v; }
+      v = Math.max(h.a[i], h.s[i]); if (v > hi) { hi = v; }
+    }
+    lo = Math.floor(lo) - 1;
+    hi = Math.ceil(hi) + 1;
+    if (hi - lo < 3) { hi = lo + 3; }
+    var pa = puntos(h.a, lo, hi, W - pad * 2, H - pad * 2, pad, pad);
+    var ps = puntos(h.s, lo, hi, W - pad * 2, H - pad * 2, pad, pad);
+    var y1 = Math.round(H * 0.25), y2 = Math.round(H * 0.5), y3 = Math.round(H * 0.75), g = "";
+    g += '<line class="dg" x1="0" y1="' + y1 + '" x2="' + W + '" y2="' + y1 + '"/>';
+    g += '<line class="dg" x1="0" y1="' + y2 + '" x2="' + W + '" y2="' + y2 + '"/>';
+    g += '<line class="dg" x1="0" y1="' + y3 + '" x2="' + W + '" y2="' + y3 + '"/>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="100%" preserveAspectRatio="none">' + g +
+      '<polyline class="ca" points="' + pa + '"/>' +
+      '<polyline class="cs" points="' + ps + '"/>' +
+      '</svg>';
+  }
+
+  function pintarDia(i) {
+    var d = ultimoData, dl = d.daily, cont = $("days");
+    if (!dl || !dl.time || i < 0 || i >= dl.time.length) { volver7(); return; }
+    var fecha = dl.time[i], p = fecha.split("-");
+    var dt = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+    var w = wmo(dl.weather_code[i]);
+    var titulo = (i === 0 ? "Hoy" : DIAS[dt.getDay()]) + " " + dt.getDate() + " " +
+                 MESES[dt.getMonth()].substring(0, 3) + " · " + w[1];
+    var max = Math.round(dl.temperature_2m_max[i]), min = Math.round(dl.temperature_2m_min[i]);
+    var lluvia = dl.precipitation_probability_max[i];
+    if (lluvia === null || lluvia === undefined) { lluvia = 0; }
+    var h = horasDia(d, fecha);
+    var amb = null, sen = null, labA = "Media", labS = "Sens. media";
+    if (i === 0 && d.current) {
+      amb = Math.round(d.current.temperature_2m);
+      sen = Math.round(d.current.apparent_temperature);
+      labA = "Ahora"; labS = "Sensación";
+    } else if (h) {
+      amb = mediaDe(h.a); sen = mediaDe(h.s);
+    }
+    cont.innerHTML = '<div class="dvw">' +
+      '<div class="dvh"><div class="dvt">' + esc(titulo) + '</div>' +
+      '<button class="dvb" id="dback">7 días ›</button></div>' +
+      '<div class="dvn">' +
+        '<div class="c"><span>' + labA + '</span><b>' + (amb === null ? "—" : amb + "°") + '</b></div>' +
+        '<div class="c"><span>' + labS + '</span><b>' + (sen === null ? "—" : sen + "°") + '</b></div>' +
+        '<div class="c"><span>Máx</span><b>' + max + '°</b></div>' +
+        '<div class="c"><span>Mín</span><b>' + min + '°</b></div>' +
+        '<div class="c lluvia"><span>Lluvia</span><b>' + lluvia + '%</b></div>' +
+      '</div>' +
+      '<div class="dvz" id="dvz"></div>' +
+      '<div class="dvx"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>' +
+    '</div>';
+    var z = $("dvz"), W = z.clientWidth || 600, H = z.clientHeight || 72;
+    z.innerHTML = h ? curvaSVG(h, W, H) : '<div class="dvna">Curva no disponible</div>';
+    $("dback").onclick = volver7;
   }
 
   function setStatus(msg, isErr) {
-    $("status").innerHTML = msg + " · v14";
+    $("status").innerHTML = msg + " · v15";
     $("status").className = isErr ? "err" : "";
   }
 
@@ -570,36 +706,23 @@
     xhr.send();
   }
 
-  var fallos = 0, temporizador = null, motivoLocal = "";
+  var fallos = 0, temporizador = null;
 
   function aceptar(data, fuente, c) {
     render(data);
     fallos = 0;
     if (c !== previa) { save(data, c); }   // las vistas previas no se guardan en cache
-    var hora = data.current && data.current.time ? data.current.time.substring(11, 16) : "";
     var n = new Date();
-    setStatus("Actualizado " + pad(n.getHours()) + ":" + pad(n.getMinutes()) + " · " + fuente +
-              (hora && fuente === "datos.json" ? " (" + hora + ")" : ""), false);
+    setStatus("Actualizado " + pad(n.getHours()) + ":" + pad(n.getMinutes()) + " · " + fuente, false);
   }
 
-  // Barcelona: 1) datos.json del mismo sitio  2) API directa.   Resto de ciudades: API directa.
+  // Prevision directa de Open-Meteo para todas las ciudades.
   function fetchWeather() {
     var c = ciudadActual(), id = claveCache(c);
     function vigente() { return id === claveCache(ciudadActual()); }   // ignora respuestas de una ciudad ya cambiada
-    function directaC() {
-      pedir(urlPrevision(c), function (d) { if (vigente()) { aceptar(d, "Open-Meteo", c); } },
-        function (m) { if (vigente()) { fail((esBCN(c) ? "datos.json: " + motivoLocal + " / API: " : "") + m, c); } });
-    }
-    if (esBCN(c)) {
-      pedir("datos.json?t=" + new Date().getTime(), function (d) {
-        if (!vigente()) { return; }
-        var edad = d && d.current && d.current.time ? new Date().getTime() - aFecha(d.current.time).getTime() : 1e12;
-        if (d && d.current && d.daily && edad < 3 * 3600 * 1000) { aceptar(d, "datos.json", c); }
-        else { motivoLocal = "obsoleto o incompleto"; directaC(); }
-      }, function (m) { motivoLocal = m; directaC(); });
-    } else {
-      directaC();
-    }
+    pedir(urlPrevision(c),
+      function (d) { if (vigente()) { aceptar(d, "Open-Meteo", c); } },
+      function (m) { if (vigente()) { fail(m, c); } });
   }
 
   // Al fallar, reintenta pronto (10 s, 20 s, 40 s... hasta 60 s)
@@ -650,6 +773,7 @@
   }
   function mostrarCiudad() {
     var c = ciudadActual(), ca = load(c);
+    if (vistaDia >= 0) { volver7(); }
     fallos = 0;
     if (temporizador) { clearTimeout(temporizador); temporizador = null; }
     pintarCiudad();
@@ -776,6 +900,11 @@
   $("pgo").onclick = buscar;
   $("pcerrar").onclick = cerrarPanel;
   $("pq").onkeydown = function (e) { if ((e || window.event).keyCode === 13) { buscar(); return false; } };
+
+  // Al girar el iPad se vuelve a la prevision de 7 dias (la altura fijada deja de ser valida)
+  if (window.addEventListener) {
+    window.addEventListener("orientationchange", function () { if (vistaDia >= 0) { volver7(); } }, false);
+  }
 
   // ---------- Inicio ----------
   crearEstrellas();
