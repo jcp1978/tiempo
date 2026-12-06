@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba</title>
+<style>
+  html, body { margin:0; padding:0; background:#0b1220; color:#fff;
+    font-family:-apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  #w { padding:22px 20px 40px 20px; }
+  h1 { font-size:26px; margin:0 0 6px 0; font-weight:600; }
+  #modo { font-size:20px; color:#9fdcff; margin-bottom:14px; }
+  table { width:100%; border-collapse:collapse; font-size:18px; }
+  td { padding:9px 6px; border-bottom:1px solid #223; vertical-align:top; }
+  td.n { width:34%; }
+  td.r { width:12%; font-weight:700; text-align:center; }
+  td.d { color:#b8c4cf; font-size:16px; }
+  .ok { color:#4cd964; }
+  .ko { color:#ff6b5e; }
+  .es { color:#ffd54a; }
+  button { margin-top:18px; font-size:22px; padding:12px 26px; border-radius:10px; border:0; background:#2b7fd0; color:#fff; }
+  #nota { margin-top:16px; font-size:16px; color:#8a97a5; line-height:1.4; }
+</style>
+</head>
+<body>
+<div id="w">
+  <h1>Prueba de conexiones</h1>
+  <div id="modo"></div>
+  <table id="t"></table>
+  <button id="b">Repetir prueba</button>
+  <div id="nota">OK = el iPad puede pedir datos a ese servicio desde esta p&aacute;gina. ERROR = no puede.
+  Haz una foto o captura de esta pantalla (en la mini-app y tambi&eacute;n en Safari).</div>
+</div>
+<script>
+(function () {
+  var OM = "https://api.open-meteo.com/v1/forecast?latitude=41.39&longitude=2.17&current=temperature_2m";
+  var PRUEBAS = [
+    ["Tu sitio (datos.json)",            "datos.json"],
+    ["Open-Meteo previsión",        OM],
+    ["Open-Meteo búsqueda ciudad",  "https://geocoding-api.open-meteo.com/v1/search?name=Madrid&count=1&language=es"],
+    ["wttr.in (tiempo por nombre)",       "https://wttr.in/Madrid?format=j1"],
+    ["Nominatim (búsqueda ciudad)",  "https://nominatim.openstreetmap.org/search?q=Madrid&format=json&limit=1"],
+    ["Photon (búsqueda ciudad)",     "https://photon.komoot.io/api/?q=Madrid&limit=1"],
+    ["MET Noruega (previsión)",      "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=41.39&lon=2.17"],
+    ["GitHub API",                        "https://api.github.com/zen"],
+    ["GitHub raw",                        "https://raw.githubusercontent.com/jcp1978/tiempo/main/index.html"],
+    ["Proxy allorigins + Open-Meteo",     "https://api.allorigins.win/raw?url=" + encodeURIComponent(OM)],
+    ["Proxy corsproxy + Open-Meteo",      "https://corsproxy.io/?" + encodeURIComponent(OM)],
+    ["Heroku (goweather)",                "https://goweather.herokuapp.com/weather/Madrid"]
+  ];
+  var tabla = document.getElementById("t");
+
+  function fila(i) {
+    return '<tr id="f' + i + '"><td class="n">' + PRUEBAS[i][0] + '</td><td class="r es" id="r' + i +
+           '">...</td><td class="d" id="d' + i + '"></td></tr>';
+  }
+  function poner(i, ok, txt) {
+    var r = document.getElementById("r" + i);
+    r.className = "r " + (ok ? "ok" : "ko");
+    r.innerHTML = ok ? "OK" : "ERROR";
+    document.getElementById("d" + i).innerHTML = txt;
+  }
+  function probar(i) {
+    var t0 = new Date().getTime(), xhr = new XMLHttpRequest(), hecho = false;
+    function ms() { return (new Date().getTime() - t0) + " ms"; }
+    try { xhr.open("GET", PRUEBAS[i][1], true); } catch (e) { poner(i, false, "URL no válida"); return; }
+    xhr.timeout = 15000;
+    xhr.onload = function () {
+      if (hecho) { return; } hecho = true;
+      if (xhr.status >= 200 && xhr.status < 300) { poner(i, true, "HTTP " + xhr.status + " · " + ms()); }
+      else { poner(i, false, "HTTP " + xhr.status + " · " + ms()); }
+    };
+    xhr.onerror = function () { if (hecho) { return; } hecho = true; poner(i, false, "red / certificado / CORS · " + ms()); };
+    xhr.ontimeout = function () { if (hecho) { return; } hecho = true; poner(i, false, "tiempo agotado"); };
+    xhr.send();
+  }
+  function todo() {
+    var i, h = "";
+    for (i = 0; i < PRUEBAS.length; i++) { h += fila(i); }
+    tabla.innerHTML = h;
+    for (i = 0; i < PRUEBAS.length; i++) { probar(i); }
+  }
+  document.getElementById("modo").innerHTML = "Ejecutándose como: <b>" +
+    (window.navigator.standalone ? "MINI-APP (pantalla de inicio)" : "SAFARI") + "</b> · iOS: " +
+    (navigator.userAgent.match(/OS ([0-9_]+)/) ? navigator.userAgent.match(/OS ([0-9_]+)/)[1].replace(/_/g, ".") : "?");
+  document.getElementById("b").onclick = todo;
+  todo();
+})();
+</script>
+</body>
+</html>
