@@ -131,6 +131,20 @@
   .res { padding:1.7vmin 1.4vmin; font-size:3.5vmin; border-bottom:1px solid #2c4156; cursor:pointer; }
   .res small { display:block; font-size:2.6vmin; color:#9fb2c2; margin-top:0.3vmin; }
   #pbot { margin-top:2vmin; text-align:right; }
+
+  /* ---- Vista previa: boton para guardar ---- */
+  #gbtn { display:none; margin-top:1.2vmin; padding:0.9vmin 2.4vmin; border:1px solid #9fdcff; border-radius:4vmin;
+    color:#9fdcff; font-size:2.8vmin; cursor:pointer; background:rgba(0,0,0,0.35); }
+  #gbtn svg { width:2.8vmin; height:2.8vmin; vertical-align:-0.4vmin; margin-right:1vmin; }
+
+  /* ---- Menu de opciones ---- */
+  #menu { display:none; position:fixed; top:0; left:0; right:0; bottom:0; z-index:60; background:rgba(0,0,0,0.82); }
+  #mbox { width:70%; max-width:620px; margin:12% auto 0 auto; padding:2.8vmin 3vmin; -webkit-box-sizing:border-box; box-sizing:border-box;
+    background:#14212e; border:1px solid #2c4156; border-radius:16px; }
+  #mtit { font-size:3.6vmin; margin-bottom:2vmin; }
+  .mbtn { padding:2vmin 2.2vmin; margin-bottom:1.4vmin; border-radius:12px; font-size:3.5vmin; cursor:pointer; background:#223a52; }
+  .mbtn.gris { background:#3a4a5a; text-align:center; }
+  .mbtn.rojo { background:#a8402f; }
 </style>
 </head>
 <body>
@@ -148,6 +162,7 @@
     <div id="date"></div>
     <div id="city"></div>
     <div id="loc"></div>
+    <div id="gbtn"></div>
   </div>
   <div id="now">
     <div id="main"><div id="icon"></div><div id="temp">--&deg;</div></div>
@@ -170,8 +185,9 @@
   </div>
   <div id="pmsg"></div>
   <div id="pres"></div>
-  <div id="pbot"><button class="btn rojo" id="pdel" style="display:none">Quitar esta ciudad</button><button class="btn gris" id="pcerrar">Cerrar</button></div>
+  <div id="pbot"><button class="btn gris" id="pcerrar">Cerrar</button></div>
 </div></div>
+<div id="menu"><div id="mbox"><div id="mtit"></div><div id="mbtns"></div></div></div>
 <div id="dim"></div>
 
 <script>
@@ -182,6 +198,7 @@
   // Servicios externos (si en el futuro hay otro servidor o proxy, solo hay que cambiar estas dos direcciones)
   var GEO_BASE = "https://geocoding-api.open-meteo.com/v1/search";
   var FC_BASE = "https://api.open-meteo.com/v1/forecast";
+  var GEO2_BASE = "https://photon.komoot.io/api/";   // buscador de reserva
   var CAMPOS = "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
     "&timezone=auto&forecast_days=7&wind_speed_unit=kmh";
@@ -461,7 +478,7 @@
   // ---------- Ciudades: 3 ranuras guardadas en el iPad ----------
   var BCN = { n: "Barcelona", a: "BAR", lat: 41.3874, lon: 2.1686 };
   var estado = leerEstado();
-  var ofsCiudad = null, destinoPanel = 0, busq = 0;
+  var ofsCiudad = null, busq = 0, previa = null;   // previa = ciudad buscada que aun no esta guardada
 
   function leerEstado() {
     try {
@@ -471,7 +488,7 @@
     return { s: [BCN, null, null], i: 0 };
   }
   function guardarEstado() { try { localStorage.setItem("tiempoCiudades", JSON.stringify(estado)); } catch (e) {} }
-  function ciudadActual() { return estado.s[estado.i]; }
+  function ciudadActual() { return previa || estado.s[estado.i]; }
   function esBCN(c) { return Math.abs(c.lat - 41.39) < 0.15 && Math.abs(c.lon - 2.17) < 0.15; }
   function claveCache(c) { return esBCN(c) ? "tiempoBCN" : "tiempoC_" + c.lat.toFixed(2) + "_" + c.lon.toFixed(2); }
   function urlPrevision(c) { return FC_BASE + "?latitude=" + c.lat + "&longitude=" + c.lon + CAMPOS; }
@@ -523,7 +540,7 @@
   }
 
   function setStatus(msg, isErr) {
-    $("status").innerHTML = msg + " · v12";
+    $("status").innerHTML = msg + " · v13";
     $("status").className = isErr ? "err" : "";
   }
 
@@ -556,7 +573,7 @@
   function aceptar(data, fuente, c) {
     render(data);
     fallos = 0;
-    save(data, c);
+    if (c !== previa) { save(data, c); }   // las vistas previas no se guardan en cache
     var hora = data.current && data.current.time ? data.current.time.substring(11, 16) : "";
     var n = new Date();
     setStatus("Actualizado " + pad(n.getHours()) + ":" + pad(n.getMinutes()) + " · " + fuente +
@@ -605,8 +622,10 @@
   // ---------- Ranuras e interfaz ----------
   var LUPA = '<svg viewBox="0 0 24 24" fill="none" stroke="#9fdcff" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><line x1="15" y1="15" x2="21" y2="21"/></svg>';
 
+  var MARCA = '<svg viewBox="0 0 24 24" fill="none" stroke="#9fdcff" stroke-width="2.4" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
   function pintarCiudad() {
     $("city").innerHTML = esc(ciudadActual().n) + LUPA;
+    $("gbtn").style.display = previa ? "inline-block" : "none";
   }
   function pintarSlots() {
     var cont = $("slots"), i;
@@ -614,7 +633,7 @@
     for (i = 0; i < 3; i++) {
       (function (i) {
         var c = estado.s[i], d = document.createElement("div");
-        d.className = "slot" + (i === estado.i ? " sel" : "") + (c ? "" : " vacio");
+        d.className = "slot" + (!previa && i === estado.i ? " sel" : "") + (c ? "" : " vacio");
         d.innerHTML = c ? esc(c.a) : "+";
         d.onclick = function () { tocarSlot(i); };
         cont.appendChild(d);
@@ -635,24 +654,87 @@
     if (ca) { render(ca.d); setStatus("Cargando", false); } else { limpiar(); }
     fetchWeather();
   }
-  function tocarSlot(i) {
-    if (!estado.s[i]) { abrirPanel(i); }
-    else if (i !== estado.i) { estado.i = i; guardarEstado(); pintarSlots(); mostrarCiudad(); }
-    else { abrirPanel(i); }
-  }
   function nCiudades() { var i, n = 0; for (i = 0; i < 3; i++) { if (estado.s[i]) { n++; } } return n; }
 
-  function abrirPanel(slot) {
-    destinoPanel = slot;
-    var c = estado.s[slot];
-    $("ptit").textContent = c ? "Cambiar «" + c.n + "» por otra ciudad" : "Añadir ciudad";
+  // Circulo vacio: guarda la vista previa ahi (o abre el buscador). Circulo con ciudad: la muestra.
+  function tocarSlot(i) {
+    var c = estado.s[i];
+    if (!c) { if (previa) { guardarEn(i); } else { abrirPanel(); } return; }
+    if (previa) { previa = null; estado.i = i; guardarEstado(); pintarSlots(); mostrarCiudad(); return; }
+    if (i !== estado.i) { estado.i = i; guardarEstado(); pintarSlots(); mostrarCiudad(); }
+    else if (nCiudades() > 1) { menuSlot(i); }
+  }
+  function guardarEn(i) {
+    estado.s[i] = previa; estado.i = i; previa = null;
+    guardarEstado(); pintarSlots(); mostrarCiudad();
+  }
+  function quitar(i) {
+    var k;
+    estado.s[i] = null;
+    if (estado.i === i) { for (k = 0; k < 3; k++) { if (estado.s[k]) { estado.i = k; break; } } }
+    guardarEstado(); pintarSlots(); mostrarCiudad();
+  }
+
+  // Menu generico de botones
+  function abrirMenu(titulo, items) {
+    var cont = $("mbtns"), i;
+    $("mtit").textContent = titulo;
+    cont.innerHTML = "";
+    for (i = 0; i < items.length; i++) {
+      (function (it) {
+        var d = document.createElement("div");
+        d.className = "mbtn" + (it.cls ? " " + it.cls : "");
+        d.textContent = it.t;
+        d.onclick = function () { $("menu").style.display = "none"; if (it.f) { it.f(); } };
+        cont.appendChild(d);
+      })(items[i]);
+    }
+    $("menu").style.display = "block";
+  }
+  function menuGuardar() {
+    var items = [], i;
+    for (i = 0; i < 3; i++) {
+      (function (i) {
+        var c = estado.s[i];
+        items.push({ t: c ? c.a + " · " + c.n + "  (se reemplaza)" : "Círculo " + (i + 1) + " · vacío", f: function () { guardarEn(i); } });
+      })(i);
+    }
+    items.push({ t: "Cancelar", cls: "gris" });
+    abrirMenu("Guardar «" + previa.n + "» en:", items);
+  }
+  function menuSlot(i) {
+    abrirMenu(estado.s[i].n, [
+      { t: "Quitar «" + estado.s[i].n + "» de los guardados", cls: "rojo", f: function () { quitar(i); } },
+      { t: "Cancelar", cls: "gris" }
+    ]);
+  }
+
+  function abrirPanel() {
+    $("ptit").textContent = "Buscar ciudad";
     $("pq").value = ""; $("pres").innerHTML = ""; $("pmsg").textContent = "";
-    $("pdel").style.display = (c && nCiudades() > 1) ? "inline-block" : "none";
     $("panel").style.display = "block";
     setTimeout(function () { try { $("pq").focus(); } catch (e) {} }, 150);
   }
   function cerrarPanel() { busq++; $("panel").style.display = "none"; try { $("pq").blur(); } catch (e) {} }
 
+  function mostrarResultados(r) {
+    var i, lista = $("pres");
+    $("pmsg").textContent = "";
+    for (i = 0; i < r.length; i++) {
+      (function (x) {
+        var div = document.createElement("div");
+        div.className = "res";
+        div.appendChild(document.createTextNode(x.name));
+        var sub = document.createElement("small");
+        sub.appendChild(document.createTextNode([x.admin1, x.country].filter(function (t) { return !!t; }).join(", ")));
+        div.appendChild(sub);
+        div.onclick = function () { elegir(x); };
+        lista.appendChild(div);
+      })(r[i]);
+    }
+  }
+
+  // Busca en Open-Meteo; si falla, prueba con Photon (OpenStreetMap)
   function buscar() {
     var q = $("pq").value.replace(/^\s+|\s+$/g, ""), mi = ++busq;
     $("pres").innerHTML = "";
@@ -662,45 +744,35 @@
       if (mi !== busq) { return; }
       var r = d && d.results;
       if (!r || !r.length) { $("pmsg").textContent = "No se encontró ninguna ciudad con ese nombre."; return; }
-      $("pmsg").textContent = "";
-      var i, lista = $("pres");
-      for (i = 0; i < r.length; i++) {
-        (function (x) {
-          var div = document.createElement("div");
-          div.className = "res";
-          div.appendChild(document.createTextNode(x.name));
-          var sub = document.createElement("small");
-          sub.appendChild(document.createTextNode([x.admin1, x.country].filter(function (t) { return !!t; }).join(", ")));
-          div.appendChild(sub);
-          div.onclick = function () { elegir(x); };
-          lista.appendChild(div);
-        })(r[i]);
-      }
-    }, function (m) {
+      mostrarResultados(r);
+    }, function (m1) {
       if (mi !== busq) { return; }
-      $("pmsg").textContent = "No se pudo buscar (" + m + ").";
+      pedir(GEO2_BASE + "?q=" + encodeURIComponent(q) + "&limit=6&osm_tag=place", function (d) {
+        if (mi !== busq) { return; }
+        var f = (d && d.features) || [], r = [], i, pr, co;
+        for (i = 0; i < f.length; i++) {
+          pr = f[i].properties || {}; co = f[i].geometry && f[i].geometry.coordinates;
+          if (pr.name && co && co.length === 2) { r.push({ name: pr.name, latitude: co[1], longitude: co[0], admin1: pr.state, country: pr.country }); }
+        }
+        if (!r.length) { $("pmsg").textContent = "No se encontró ninguna ciudad con ese nombre."; return; }
+        mostrarResultados(r);
+      }, function (m2) {
+        if (mi !== busq) { return; }
+        $("pmsg").textContent = "No se pudo buscar (Open-Meteo: " + m1 + " / Photon: " + m2 + ").";
+      });
     });
   }
+  // Al elegir un resultado se muestra como vista previa; se guarda con el boton "Guardar"
   function elegir(r) {
-    estado.s[destinoPanel] = { n: r.name, a: abreviar(r.name), lat: Math.round(r.latitude * 1000) / 1000, lon: Math.round(r.longitude * 1000) / 1000 };
-    estado.i = destinoPanel;
-    guardarEstado(); cerrarPanel(); pintarSlots(); mostrarCiudad();
-  }
-  function quitar() {
-    var i;
-    estado.s[destinoPanel] = null;
-    if (estado.i === destinoPanel) { for (i = 0; i < 3; i++) { if (estado.s[i]) { estado.i = i; break; } } }
-    guardarEstado(); cerrarPanel(); pintarSlots(); mostrarCiudad();
+    previa = { n: r.name, a: abreviar(r.name), lat: Math.round(r.latitude * 1000) / 1000, lon: Math.round(r.longitude * 1000) / 1000 };
+    cerrarPanel(); pintarSlots(); mostrarCiudad();
   }
 
-  $("city").onclick = function () {
-    var i, d = estado.i;
-    for (i = 0; i < 3; i++) { if (!estado.s[i]) { d = i; break; } }
-    abrirPanel(d);
-  };
+  $("gbtn").innerHTML = MARCA + "Guardar en un círculo";
+  $("gbtn").onclick = menuGuardar;
+  $("city").onclick = abrirPanel;
   $("pgo").onclick = buscar;
   $("pcerrar").onclick = cerrarPanel;
-  $("pdel").onclick = quitar;
   $("pq").onkeydown = function (e) { if ((e || window.event).keyCode === 13) { buscar(); return false; } };
 
   // ---------- Inicio ----------
