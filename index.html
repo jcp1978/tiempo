@@ -84,8 +84,8 @@
 
   @media (orientation:portrait) {
     #clock { font-size:12vmin; }
-    #sol .hora { font-size:4.4vmin; }
-    #sol .ico { width:7.5vmin; height:7.5vmin; }
+    #sol .hora { font-size:3.3vmin; }
+    #sol .ico { width:5.7vmin; height:5.7vmin; }
     .day { margin:0 0.5%; }
     .day .n { font-size:2.6vmin; }
     .day .t { font-size:2.8vmin; }
@@ -121,9 +121,9 @@
 
   /* ---- Amanecer / anochecer (esquina superior izquierda) ---- */
   #sol { position:fixed; top:3.5%; left:4%; color:#fff; text-shadow:0 2px 8px rgba(0,0,0,0.7); pointer-events:none; }
-  #sol .row { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; margin-bottom:1.2vmin; }
-  #sol .ico { width:9vmin; height:9vmin; margin-right:1.6vmin; -webkit-flex:none; flex:none; }
-  #sol .hora { font-size:5.2vmin; font-weight:300; letter-spacing:0.02em; }
+  #sol .row { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; margin-bottom:0.8vmin; }
+  #sol .ico { width:6.8vmin; height:6.8vmin; margin-right:1.1vmin; -webkit-flex:none; flex:none; }
+  #sol .hora { font-size:3.9vmin; font-weight:300; letter-spacing:0.02em; }
 
   /* ---- Ciudades guardadas (lado izquierdo) ---- */
   #slots { position:fixed; left:2.2%; top:44%; -webkit-transform:translateY(-50%); transform:translateY(-50%); }
@@ -678,7 +678,7 @@
   }
 
   function setStatus(msg, isErr) {
-    $("status").innerHTML = msg + " · v15";
+    $("status").innerHTML = msg + " · v16";
     $("status").className = isErr ? "err" : "";
   }
 
