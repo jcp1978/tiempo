@@ -104,7 +104,7 @@
   @keyframes tw { 0%,100% { opacity:0.25; } 50% { opacity:1; } }
 
   /* ---- Sol / Luna (esquina superior derecha) ---- */
-  #sky { position:fixed; top:3.5%; right:4%; width:19vmin; text-align:center; opacity:0; pointer-events:none;
+  #sky { width:19vmin; text-align:center; opacity:0; pointer-events:none;
     -webkit-transition:opacity 2s; transition:opacity 2s; text-shadow:0 2px 8px rgba(0,0,0,0.7); }
   #sky .body { width:15vmin; height:15vmin; margin:0 auto; position:relative; }
   #sky .moon { -webkit-filter:drop-shadow(0 0 1.6vmin rgba(255,248,215,0.55)); filter:drop-shadow(0 0 1.6vmin rgba(255,248,215,0.55)); }
@@ -120,7 +120,10 @@
     box-shadow:0 0 4vmin 1.5vmin rgba(255,200,60,0.65), 0 0 12vmin 4vmin rgba(255,170,40,0.35); }
 
   /* ---- Amanecer / anochecer (esquina superior izquierda) ---- */
-  #sol { position:fixed; top:3.5%; left:4%; color:#fff; text-shadow:0 2px 8px rgba(0,0,0,0.7); pointer-events:none; }
+  #topbar { position:fixed; top:3.5%; left:4%; right:4%; pointer-events:none;
+    display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center;
+    -webkit-justify-content:space-between; justify-content:space-between; }
+  #sol { color:#fff; text-shadow:0 2px 8px rgba(0,0,0,0.7); pointer-events:none; }
   #sol .row { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; margin-bottom:0.8vmin; }
   #sol .ico { width:6.8vmin; height:6.8vmin; margin-right:1.1vmin; -webkit-flex:none; flex:none; }
   #sol .hora { font-size:3.9vmin; font-weight:300; letter-spacing:0.02em; }
@@ -200,8 +203,10 @@
 </div>
 <div id="slots"></div>
 <div id="gbtn"></div>
-<div id="sol"></div>
-<div id="sky"></div>
+<div id="topbar">
+  <div id="sol"></div>
+  <div id="sky"></div>
+</div>
 <div id="panel"><div id="pbox">
   <div id="ptit">Buscar ciudad</div>
   <div id="pfila">
@@ -678,7 +683,7 @@
   }
 
   function setStatus(msg, isErr) {
-    $("status").innerHTML = msg + " · v16";
+    $("status").innerHTML = msg + " · v17";
     $("status").className = isErr ? "err" : "";
   }
 
