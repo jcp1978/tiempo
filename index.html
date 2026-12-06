@@ -57,7 +57,7 @@
   .day .p { font-size:2.6vmin; color:#9fdcff; margin-top:0.4vmin; }
   #status { text-align:center; font-size:2.2vmin; color:#c5d0d8; }
   #status.err { color:#ffb27a; }
-  #dim { position:fixed; top:0; left:0; right:0; bottom:0; background:#000; opacity:0; pointer-events:none; }
+  #dim { position:fixed; top:0; left:0; right:0; bottom:0; background:#000; opacity:0; pointer-events:none; z-index:30; }
 
   @media (orientation:portrait) {
     #clock { font-size:12vmin; }
@@ -132,10 +132,12 @@
   .res small { display:block; font-size:2.6vmin; color:#9fb2c2; margin-top:0.3vmin; }
   #pbot { margin-top:2vmin; text-align:right; }
 
-  /* ---- Vista previa: boton para guardar ---- */
-  #gbtn { display:none; margin-top:1.2vmin; padding:0.9vmin 2.4vmin; border:1px solid #9fdcff; border-radius:4vmin;
-    color:#9fdcff; font-size:2.8vmin; cursor:pointer; background:rgba(0,0,0,0.35); }
-  #gbtn svg { width:2.8vmin; height:2.8vmin; vertical-align:-0.4vmin; margin-right:1vmin; }
+  /* ---- Vista previa: boton para guardar (fijo a la derecha, fuera del flujo) ---- */
+  #gbtn { display:none; position:fixed; right:4%; top:26%; z-index:20; margin:0;
+    padding:0.7vmin 2.2vmin; border:1px solid #9fdcff; border-radius:4vmin;
+    color:#9fdcff; font-size:2.6vmin; line-height:1.1; white-space:nowrap;
+    text-align:center; cursor:pointer; background:rgba(0,0,0,0.35); }
+  #gbtn svg { width:2.6vmin; height:2.6vmin; vertical-align:-0.4vmin; margin-right:0.8vmin; }
 
   /* ---- Menu de opciones ---- */
   #menu { display:none; position:fixed; top:0; left:0; right:0; bottom:0; z-index:60; background:rgba(0,0,0,0.82); }
@@ -162,7 +164,6 @@
     <div id="date"></div>
     <div id="city"></div>
     <div id="loc"></div>
-    <div id="gbtn"></div>
   </div>
   <div id="now">
     <div id="main"><div id="icon"></div><div id="temp">--&deg;</div></div>
@@ -175,6 +176,7 @@
   <div id="status"></div>
 </div>
 <div id="slots"></div>
+<div id="gbtn"></div>
 <div id="sol"></div>
 <div id="sky"></div>
 <div id="panel"><div id="pbox">
@@ -540,7 +542,7 @@
   }
 
   function setStatus(msg, isErr) {
-    $("status").innerHTML = msg + " · v13";
+    $("status").innerHTML = msg + " · v14";
     $("status").className = isErr ? "err" : "";
   }
 
